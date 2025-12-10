@@ -3,6 +3,7 @@ import { DBManager, MoodStats } from '../model/DBManager';
 import { MoodInputComponent } from '../view/MoodInputComponent';
 import { HistoryListComponent } from '../view/HistoryListComponent';
 import { StatChartComponent } from '../view/StatChartComponent';
+import { AIService } from '../service/AIService';
 import promptAction from '@ohos.promptAction';
 
 /**
@@ -15,11 +16,17 @@ struct Index {
   // 数据库管理器实例
   private dbManager: DBManager = DBManager.getInstance();
 
+  // AI 服务实例
+  private aiService: AIService = new AIService();
+
   // 当前选中的 Tab 索引
   @State currentTabIndex: number = 0;
 
   // 心情记录列表
   @State moodList: MoodData[] = [];
+
+  // 今日是否有记录
+  @State hasTodayRecords: boolean = false;
 
   /**
    * 页面即将显示时的生命周期回调
@@ -79,8 +86,12 @@ struct Index {
         // Tab 1: 记录页面
         TabContent() {
           MoodInputComponent({
+            hasTodayRecords: this.hasTodayRecords,
             onSave: (mood: MoodData) => {
               this.handleSaveMood(mood);
+            },
+            onAIAnalysis: () => {
+              this.handleAIAnalysis();
             }
           })
         }
@@ -218,8 +229,75 @@ struct Index {
     try {
       this.moodList = await this.dbManager.queryAll();
       console.info(`[Index] 加载 ${this.moodList.length} 条记录`);
+      
+      // 检查今日是否有记录
+      this.checkTodayRecords();
     } catch (error) {
       console.error('[Index] 加载记录失败:', JSON.stringify(error));
+    }
+  }
+
+  /**
+   * 检查今日是否有记录
+   */
+  private checkTodayRecords() {
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const todayEnd = todayStart + 24 * 60 * 60 * 1000;
+
+    const todayRecords = this.moodList.filter((mood: MoodData) => {
+      return mood.timestamp >= todayStart && mood.timestamp < todayEnd;
+    });
+
+    this.hasTodayRecords = todayRecords.length > 0;
+  }
+
+  /**
+   * 获取今日记录
+   */
+  private getTodayRecords(): MoodData[] {
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const todayEnd = todayStart + 24 * 60 * 60 * 1000;
+
+    return this.moodList.filter((mood: MoodData) => {
+      return mood.timestamp >= todayStart && mood.timestamp < todayEnd;
+    });
+  }
+
+  /**
+   * 处理 AI 分析
+   */
+  private async handleAIAnalysis() {
+    try {
+      // 显示加载提示
+      promptAction.showToast({
+        message: '正在分析中...',
+        duration: 2000
+      });
+
+      const todayRecords = this.getTodayRecords();
+      const suggestion = await this.aiService.analyzeMood(todayRecords);
+
+      // 显示 AI 建议
+      this.getUIContext().showAlertDialog({
+        title: '🤖 AI 心情分析',
+        message: suggestion,
+        buttons: [
+          {
+            value: '知道了',
+            fontColor: '#2196F3',
+            action: () => {}
+          }
+        ]
+      });
+
+    } catch (error) {
+      console.error('[Index] AI 分析失败:', error);
+      promptAction.showToast({
+        message: '分析失败，请检查网络连接',
+        duration: 2000
+      });
     }
   }
 

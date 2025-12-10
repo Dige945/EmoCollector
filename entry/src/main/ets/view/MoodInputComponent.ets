@@ -26,6 +26,12 @@ export struct MoodInputComponent {
   // 保存回调函数（由父组件传入）
   onSave?: (mood: MoodData) => void;
 
+  // AI 分析回调
+  onAIAnalysis?: () => void;
+
+  // 今日是否有记录
+  @Prop hasTodayRecords: boolean = false;
+
   build() {
     Scroll() {
       Column({ space: 10 }) {
@@ -146,18 +152,43 @@ export struct MoodInputComponent {
       .backgroundColor('#F5F5F5')
       .borderRadius(10)
 
-        // 保存按钮
-        Button('保存心情')
-          .width('85%')
+        // 按钮区域
+        Row({ space: 10 }) {
+          // AI 分析按钮
+          Button() {
+            Row({ space: 5 }) {
+              Text('🤖')
+                .fontSize(18)
+              Text('AI 分析')
+                .fontSize(14)
+            }
+          }
+          .layoutWeight(1)
           .height(44)
-          .fontSize(16)
+          .backgroundColor(this.hasTodayRecords ? '#2196F3' : '#E0E0E0')
           .fontColor(Color.White)
-          .backgroundColor('#4CAF50')
           .borderRadius(24)
-          .margin({ bottom: 20 })
+          .enabled(this.hasTodayRecords)
           .onClick(() => {
-            this.handleSave();
+            if (this.onAIAnalysis) {
+              this.onAIAnalysis();
+            }
           })
+
+          // 保存按钮
+          Button('保存心情')
+            .layoutWeight(1)
+            .height(44)
+            .fontSize(16)
+            .fontColor(Color.White)
+            .backgroundColor('#4CAF50')
+            .borderRadius(24)
+            .onClick(() => {
+              this.handleSave();
+            })
+        }
+        .width('85%')
+        .margin({ bottom: 20 })
       }
       .width('100%')
       .padding(15)
